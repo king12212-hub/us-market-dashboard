@@ -1,0 +1,1899 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>每日美股收市與宏觀配置儀表板 | US Market Daily & Asset Allocation Dashboard</title>
+
+  <!-- Google Fonts: Inter, Noto Sans TC, JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '"Noto Sans TC"', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            bull: '#16a34a',
+            bear: '#dc2626',
+            ink: '#0f172a',
+            canvas: '#f8fafc',
+            hairline: '#e2e8f0',
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Chart.js & Lucide Icons CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+
+  <style>
+    :root {
+      color-scheme: light;
+    }
+    html {
+      scroll-behavior: smooth;
+    }
+    body {
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .inst-card {
+      background-color: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 0.75rem;
+      box-shadow: 0 1px 2px 0 rgba(15, 23, 42, 0.03);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .inst-card:hover {
+      border-color: #cbd5e1;
+      box-shadow: 0 4px 12px -2px rgba(15, 23, 42, 0.05);
+    }
+    .midcap-highlight {
+      border: 1.5px solid #2563eb;
+      background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+      box-shadow: 0 4px 14px -3px rgba(37, 99, 235, 0.12);
+    }
+    .midcap-highlight:hover {
+      border-color: #1d4ed8;
+      box-shadow: 0 6px 18px -3px rgba(37, 99, 235, 0.18);
+    }
+    .filter-pill {
+      transition: all 0.15s ease;
+      user-select: none;
+    }
+    .sort-header {
+      cursor: pointer;
+      user-select: none;
+    }
+    .sort-header:hover {
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    /* Custom subtle scrollbar for wide tables */
+    .custom-scroll::-webkit-scrollbar {
+      height: 6px;
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    @keyframes flashGreen {
+      0% { background-color: rgba(22, 163, 74, 0.14); }
+      100% { background-color: transparent; }
+    }
+    .flash-update {
+      animation: flashGreen 0.9s ease-out;
+    }
+  </style>
+</head>
+<body class="font-sans text-[#0f172a] bg-[#f8fafc] min-h-screen">
+
+  <!-- Sticky Top Institutional Header -->
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-[#e2e8f0]">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between py-3 gap-3">
+        <!-- Brand & Title -->
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-lg bg-[#0f172a] text-white flex items-center justify-center shrink-0 shadow-sm">
+              <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h1 class="text-base sm:text-lg font-bold tracking-tight text-[#0f172a]">
+                  每日美股收市與宏觀配置儀表板
+                </h1>
+                <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+                  INSTITUTIONAL DESK
+                </span>
+              </div>
+              <p class="text-xs text-slate-500">
+                US Market Daily &amp; Asset Allocation Dashboard · 機構級研究視角
+              </p>
+            </div>
+          </div>
+
+          <!-- Mobile Refresh Button -->
+          <button
+            id="refreshBtnMobile"
+            type="button"
+            class="lg:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#0f172a] text-white hover:bg-slate-800 active:scale-[0.99] transition"
+          >
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5 refresh-icon"></i>
+            <span>刷新即時</span>
+          </button>
+        </div>
+
+        <!-- Section Nav + Market Clock + Refresh -->
+        <div class="flex flex-wrap items-center justify-between lg:justify-end gap-2 sm:gap-3">
+          <!-- Anchor Links -->
+          <nav class="hidden md:flex items-center gap-1 bg-slate-50 p-1 rounded-lg border border-[#e2e8f0]">
+            <a href="#market-overview" class="px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 hover:text-[#0f172a] hover:bg-white transition">五大指數</a>
+            <a href="#recap-news" class="px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 hover:text-[#0f172a] hover:bg-white transition">收市與新聞</a>
+            <a href="#macro-cycle" class="px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 hover:text-[#0f172a] hover:bg-white transition">宏觀週期配置</a>
+            <a href="#momentum-screener" class="px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 hover:text-[#0f172a] hover:bg-white transition">動能選股器</a>
+          </nav>
+
+          <!-- Timestamp & Status -->
+          <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-50 border border-[#e2e8f0] text-xs">
+            <span id="liveStatusDot" class="inline-block w-2 h-2 rounded-full bg-amber-500"></span>
+            <span id="liveStatusLabel" class="font-semibold text-slate-700">基準快照</span>
+            <span class="text-slate-300">|</span>
+            <span id="lastUpdatedText" class="font-mono text-slate-600 tabular-nums">2026-12-03 05:00 (EST 12/02 收盤)</span>
+          </div>
+
+          <!-- Desktop Refresh Button -->
+          <button
+            id="refreshBtn"
+            type="button"
+            class="hidden lg:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#0f172a] text-white hover:bg-slate-800 active:scale-[0.99] transition shadow-sm"
+          >
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5 refresh-icon"></i>
+            <span>刷新即時數據</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+
+    <!-- ========================================================= -->
+    <!-- MODULE 1: 五大美股指數概覽 (Market Overview - 含中型股)      -->
+    <!-- ========================================================= -->
+    <section id="market-overview" class="space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center justify-center px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-slate-900 text-white">01</span>
+            <h2 class="text-lg sm:text-xl font-bold text-[#0f172a] tracking-tight">五大美股指數收市概覽 (含中型股核心基準)</h2>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+            完整覆蓋大型藍籌、科技成長、傳統工業、標普中型股 400 與羅素小型股之多維度資金強弱
+          </p>
+        </div>
+        <div class="flex items-center gap-2 text-xs text-slate-500">
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 text-[#16a34a] font-medium border border-emerald-200">
+            <span class="w-1.5 h-1.5 rounded-full bg-[#16a34a]"></span> 翠綠：上漲
+          </span>
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-red-50 text-[#dc2626] font-medium border border-red-200">
+            <span class="w-1.5 h-1.5 rounded-full bg-[#dc2626]"></span> 珊瑚紅：下跌
+          </span>
+        </div>
+      </div>
+
+      <!-- 5-Column Responsive Index Grid -->
+      <div id="indicesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <!-- Populated dynamically by JS -->
+      </div>
+
+      <!-- Market Sentiment Status Bar -->
+      <div class="inst-card px-4 py-3 bg-white">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 divide-y md:divide-y-0 md:divide-x divide-slate-200">
+          <!-- VIX -->
+          <div class="flex items-center justify-between md:pr-4 pt-1 md:pt-0">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                <i data-lucide="activity" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">VIX 恐慌指數 (波動率)</div>
+                <div class="text-xs text-slate-500">隱含波動處於溫和可控區間</div>
+              </div>
+            </div>
+            <div class="text-right">
+              <div id="vixValue" class="text-base font-bold font-mono tabular-nums text-[#0f172a]">15.84</div>
+              <div id="vixChange" class="text-xs font-mono font-semibold tabular-nums text-[#16a34a]">-0.62 (-3.77%)</div>
+            </div>
+          </div>
+
+          <!-- US 10Y Yield -->
+          <div class="flex items-center justify-between md:px-4 pt-3 md:pt-0">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center shrink-0 border border-amber-200/70">
+                <i data-lucide="landmark" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">10年期美債殖利率 (US 10Y)</div>
+                <div class="text-xs text-slate-500">再通脹預期支撐長端利率</div>
+              </div>
+            </div>
+            <div class="text-right">
+              <div id="us10yValue" class="text-base font-bold font-mono tabular-nums text-[#0f172a]">4.38%</div>
+              <div id="us10yChange" class="text-xs font-mono font-semibold tabular-nums text-[#dc2626]">+4.0 bps</div>
+            </div>
+          </div>
+
+          <!-- Market Breadth -->
+          <div class="flex items-center justify-between md:pl-4 pt-3 md:pt-0">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-lg bg-emerald-50 text-[#16a34a] flex items-center justify-center shrink-0 border border-emerald-200/70">
+                <i data-lucide="git-compare" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">市場廣度 (NYSE 漲/跌家數比)</div>
+                <div id="breadthRatioText" class="text-xs text-slate-500">廣度比率 2.32x · 資金明顯擴散</div>
+              </div>
+            </div>
+            <div class="text-right">
+              <div class="text-sm font-bold font-mono tabular-nums">
+                <span id="advancersCount" class="text-[#16a34a]">2,184</span>
+                <span class="text-slate-400 mx-0.5">/</span>
+                <span id="declinersCount" class="text-[#dc2626]">942</span>
+              </div>
+              <div id="breadthBarWrap" class="w-28 h-1.5 bg-red-100 rounded-full overflow-hidden ml-auto mt-1">
+                <div id="breadthBarFill" class="h-full bg-[#16a34a]" style="width: 69.9%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- MODULE 2: 每日美股收市深度分析與重要財經新聞                -->
+    <!-- ========================================================= -->
+    <section id="recap-news" class="space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center justify-center px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-slate-900 text-white">02</span>
+            <h2 class="text-lg sm:text-xl font-bold text-[#0f172a] tracking-tight">每日美股收市深度分析與重要財經新聞</h2>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+            標普 11 大板塊強弱分化、機構資金輪動軌跡及影響定價的核心頭條動態
+          </p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Left Column: Sector Performance Chart + Rotation Takeaways -->
+        <div class="lg:col-span-6 inst-card p-5 space-y-5">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div>
+              <h3 class="text-sm font-bold text-[#0f172a] flex items-center gap-2">
+                <i data-lucide="bar-chart-horizontal" class="w-4 h-4 text-slate-600"></i>
+                標普 500 十一大板塊當日漲跌幅 (%)
+              </h3>
+              <p class="text-xs text-slate-500 mt-0.5">週期與實物資產板塊領漲，高估值資訊科技板塊溫和回吐</p>
+            </div>
+            <span class="text-[11px] font-mono font-medium px-2 py-0.5 rounded bg-slate-100 text-slate-600">GICS 11 Sectors</span>
+          </div>
+
+          <!-- Horizontal Bar Chart Container -->
+          <div class="relative h-[320px] w-full">
+            <canvas id="sectorChart"></canvas>
+          </div>
+
+          <!-- Capital Rotation Bullet Summary -->
+          <div class="bg-slate-50 border border-[#e2e8f0] rounded-lg p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                <i data-lucide="compass" class="w-3.5 h-3.5 text-blue-600"></i>
+                收市資金輪動深度解讀 (Rotation Summary)
+              </h4>
+              <span class="text-[11px] font-semibold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded">價值 &amp; 中型股占優</span>
+            </div>
+            <ul class="space-y-2.5 text-xs sm:text-[13px] text-slate-700 leading-relaxed">
+              <li class="flex items-start gap-2">
+                <span class="mt-1.5 w-1.5 h-1.5 rounded-full bg-blue-600 shrink-0"></span>
+                <span><strong class="text-[#0f172a]">中型股顯著跑贏大型科技：</strong>標普中型股 400 指數（<span class="font-mono font-semibold text-[#16a34a]">+1.42%</span>）強勢領跑，大幅拋離納斯達克（<span class="font-mono font-semibold text-[#dc2626]">-0.20%</span>），反映機構在年底前減持擁擠的超大型科技倉位，轉向受惠美國本土製造與基建的優質中型骨幹企業。</span>
+              </li>
+              <li class="flex items-start gap-2">
+                <span class="mt-1.5 w-1.5 h-1.5 rounded-full bg-[#16a34a] shrink-0"></span>
+                <span><strong class="text-[#0f172a]">能源、工業與金融接棒領漲：</strong>受中東航運風險推升原油價格及美債長端殖利率回升至 4.38% 帶動，能源（<span class="font-mono font-semibold text-[#16a34a]">+1.88%</span>）、工業（<span class="font-mono font-semibold text-[#16a34a]">+1.34%</span>）與金融（<span class="font-mono font-semibold text-[#16a34a]">+1.12%</span>）成為今日資金淨流入主力。</span>
+              </li>
+              <li class="flex items-start gap-2">
+                <span class="mt-1.5 w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0"></span>
+                <span><strong class="text-[#0f172a]">市場廣度健康擴張：</strong>紐約證交所上漲家數比達 <span class="font-mono font-semibold">2.32 倍</span>，等權重標普表現優於市值加權指數，顯示牛市結構正由少數 AI 巨頭向更廣泛的實體經濟板塊擴散。</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Right Column: Breaking News Feed -->
+        <div class="lg:col-span-6 inst-card p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div>
+              <h3 class="text-sm font-bold text-[#0f172a] flex items-center gap-2">
+                <i data-lucide="newspaper" class="w-4 h-4 text-slate-600"></i>
+                最近重要財經新聞動態 (Breaking News)
+              </h3>
+              <p class="text-xs text-slate-500 mt-0.5">即時追蹤地緣能源、聯準會路徑、關稅政策與併購催化劑</p>
+            </div>
+            <!-- News Filter Tabs -->
+            <div class="flex items-center gap-1 flex-wrap" id="newsFilterTabs">
+              <button type="button" data-news-cat="all" class="news-tab px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#0f172a] text-white">全部</button>
+              <button type="button" data-news-cat="地緣政治" class="news-tab px-2.5 py-1 rounded-md text-[11px] font-medium bg-slate-100 text-slate-600 hover:bg-slate-200">地緣能源</button>
+              <button type="button" data-news-cat="央行政策" class="news-tab px-2.5 py-1 rounded-md text-[11px] font-medium bg-slate-100 text-slate-600 hover:bg-slate-200">聯準會</button>
+              <button type="button" data-news-cat="貿易關稅" class="news-tab px-2.5 py-1 rounded-md text-[11px] font-medium bg-slate-100 text-slate-600 hover:bg-slate-200">關稅</button>
+              <button type="button" data-news-cat="企業動態" class="news-tab px-2.5 py-1 rounded-md text-[11px] font-medium bg-slate-100 text-slate-600 hover:bg-slate-200">資本支出/併購</button>
+            </div>
+          </div>
+
+          <!-- News Feed List -->
+          <div id="newsFeedList" class="divide-y divide-slate-100 max-h-[540px] overflow-y-auto pr-1 custom-scroll">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- MODULE 3: 宏觀經濟分析與「經濟週期資產配置指南」             -->
+    <!-- ========================================================= -->
+    <section id="macro-cycle" class="space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center justify-center px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-slate-900 text-white">03</span>
+            <h2 class="text-lg sm:text-xl font-bold text-[#0f172a] tracking-tight">宏觀經濟現況與「經濟週期資產配置指南」</h2>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+            基於 2026 年 12 月最新聯準會政策利率、黏性通脹與增長數據，定位週期座標並擬定投資組合權重
+          </p>
+        </div>
+      </div>
+
+      <!-- 4 Core Macro Indicator Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- Fed Funds Rate -->
+        <div class="inst-card p-4">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-slate-500">聯準會基準利率 (Fed Funds)</span>
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+              <i data-lucide="minus" class="w-3 h-3"></i> 維持高檔
+            </span>
+          </div>
+          <div id="macroFedVal" class="text-2xl font-bold font-mono tabular-nums text-[#0f172a]">3.75% – 4.00%</div>
+          <div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+            <span>前值：<span id="macroFedPrev" class="font-mono text-slate-700">3.75% – 4.00%</span></span>
+            <span id="macroFedDate" class="text-slate-600 font-medium">12月預計按兵不動</span>
+          </div>
+        </div>
+
+        <!-- Core PCE -->
+        <div class="inst-card p-4">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-slate-500">核心 PCE 通脹年率 (Core PCE)</span>
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-red-50 text-[#dc2626] border border-red-200">
+              <i data-lucide="arrow-up-right" class="w-3 h-3"></i> 具黏性回升
+            </span>
+          </div>
+          <div id="macroPceVal" class="text-2xl font-bold font-mono tabular-nums text-[#0f172a]">2.70%</div>
+          <div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+            <span>前值：<span id="macroPcePrev" class="font-mono text-slate-700">2.60%</span></span>
+            <span id="macroPceDate" class="text-[#dc2626] font-medium">高於聯儲 2.0% 目標</span>
+          </div>
+        </div>
+
+        <!-- US GDP Growth -->
+        <div class="inst-card p-4">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-slate-500">美國實質 GDP 增長率 (QoQ Ann.)</span>
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-[#16a34a] border border-emerald-200">
+              <i data-lucide="arrow-down-right" class="w-3 h-3"></i> 溫和具韌性
+            </span>
+          </div>
+          <div id="macroGdpVal" class="text-2xl font-bold font-mono tabular-nums text-[#0f172a]">+1.80%</div>
+          <div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+            <span>前值：<span id="macroGdpPrev" class="font-mono text-slate-700">+2.10%</span></span>
+            <span id="macroGdpDate" class="text-[#16a34a] font-medium">穩處 1.5%~2.0% 區間</span>
+          </div>
+        </div>
+
+        <!-- Unemployment Rate -->
+        <div class="inst-card p-4">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-slate-500">美國失業率 (Unemployment)</span>
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+              <i data-lucide="arrow-up-right" class="w-3 h-3"></i> 溫和正常化
+            </span>
+          </div>
+          <div id="macroUnrateVal" class="text-2xl font-bold font-mono tabular-nums text-[#0f172a]">4.20%</div>
+          <div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+            <span>前值：<span id="macroUnratePrev" class="font-mono text-slate-700">4.10%</span></span>
+            <span id="macroUnrateDate" class="text-slate-600 font-medium">勞動市場未現失速</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cycle Positioning & Asset Allocation Matrix -->
+      <div class="inst-card p-5 sm:p-6 space-y-6">
+        <!-- Cycle Progress Bar -->
+        <div class="space-y-3">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-2">
+            <div>
+              <div class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-blue-700 bg-blue-50 px-2.5 py-1 rounded-md border border-blue-200 mb-1.5">
+                <span class="w-2 h-2 rounded-full bg-blue-600 animate-pulse"></span>
+                當前宏觀週期定位：擴張中後期 / 溫和再通脹 (Late-Cycle / Mild Reflation)
+              </div>
+              <p class="text-xs sm:text-sm text-slate-600">
+                美國經濟維持 <span class="font-semibold text-[#0f172a]">1.5%–2.0%</span> 溫和增長且企業盈利穩健，但受地緣能源航運與關稅預期影響，核心通脹具黏性，利率將維持相對高位較長時間（Higher-for-Longer）。
+              </p>
+            </div>
+          </div>
+
+          <!-- 4-Stage Visual Cycle Stepper -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 pt-1">
+            <!-- Stage 1 -->
+            <div class="rounded-lg border border-slate-200 bg-slate-50/70 p-3 opacity-75">
+              <div class="flex items-center justify-between text-[11px] font-mono text-slate-400 mb-1">
+                <span>PHASE 01</span>
+                <span>過渡完成</span>
+              </div>
+              <div class="text-xs font-bold text-slate-600">經濟復甦期 (Early Recovery)</div>
+              <div class="w-full h-1.5 bg-slate-200 rounded-full mt-2 overflow-hidden">
+                <div class="h-full bg-slate-400 w-full"></div>
+              </div>
+            </div>
+
+            <!-- Stage 2 -->
+            <div class="rounded-lg border border-slate-200 bg-slate-50/70 p-3 opacity-80">
+              <div class="flex items-center justify-between text-[11px] font-mono text-slate-400 mb-1">
+                <span>PHASE 02</span>
+                <span>過渡完成</span>
+              </div>
+              <div class="text-xs font-bold text-slate-600">穩健擴張期 (Mid Expansion)</div>
+              <div class="w-full h-1.5 bg-slate-200 rounded-full mt-2 overflow-hidden">
+                <div class="h-full bg-slate-400 w-full"></div>
+              </div>
+            </div>
+
+            <!-- Stage 3 (ACTIVE) -->
+            <div class="rounded-lg border-2 border-blue-600 bg-blue-50/60 p-3 shadow-sm relative">
+              <div class="flex items-center justify-between text-[11px] font-mono font-bold text-blue-700 mb-1">
+                <span>PHASE 03 · 當前座標</span>
+                <span class="px-1.5 py-0.2 bg-blue-600 text-white rounded text-[10px]">ACTIVE</span>
+              </div>
+              <div class="text-xs font-bold text-[#0f172a]">擴張中後期 / 溫和再通脹</div>
+              <div class="text-[11px] text-slate-600 mt-0.5">Late-Cycle / Mild Reflation</div>
+              <div class="w-full h-1.5 bg-blue-100 rounded-full mt-2 overflow-hidden">
+                <div class="h-full bg-blue-600 w-3/4 rounded-full"></div>
+              </div>
+            </div>
+
+            <!-- Stage 4 -->
+            <div class="rounded-lg border border-dashed border-slate-300 bg-white p-3">
+              <div class="flex items-center justify-between text-[11px] font-mono text-slate-400 mb-1">
+                <span>PHASE 04</span>
+                <span>觀察風險</span>
+              </div>
+              <div class="text-xs font-bold text-slate-500">滯脹 / 週期收縮 (Contraction)</div>
+              <div class="w-full h-1.5 bg-slate-100 rounded-full mt-2"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Allocation Pie Chart + Detailed Table -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-2 border-t border-slate-100 items-center">
+          <!-- Left: Doughnut Chart -->
+          <div class="lg:col-span-4 flex flex-col items-center">
+            <div class="w-full flex items-center justify-between mb-2">
+              <h3 class="text-sm font-bold text-[#0f172a]">建議資產配置權重分佈</h3>
+              <span class="text-[11px] font-mono font-semibold text-slate-500">Total: 100%</span>
+            </div>
+            <div class="relative h-[240px] w-full max-w-[280px]">
+              <canvas id="allocationChart"></canvas>
+            </div>
+            <div class="grid grid-cols-2 gap-x-4 gap-y-1.5 mt-3 text-xs w-full max-w-[300px]">
+              <div class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-sm bg-[#2563eb] shrink-0"></span>
+                <span class="text-slate-600 truncate">核心中型與價值股 <strong class="font-mono text-[#0f172a]">42%</strong></span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-sm bg-[#0f766e] shrink-0"></span>
+                <span class="text-slate-600 truncate">中短期債券/T-Bills <strong class="font-mono text-[#0f172a]">25%</strong></span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-sm bg-[#d97706] shrink-0"></span>
+                <span class="text-slate-600 truncate">抗通脹實物資產 <strong class="font-mono text-[#0f172a]">18%</strong></span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-sm bg-[#4f46e5] shrink-0"></span>
+                <span class="text-slate-600 truncate">高現金流 AI 科技 <strong class="font-mono text-[#0f172a]">15%</strong></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Strategy Matrix Table -->
+          <div class="lg:col-span-8 overflow-x-auto custom-scroll">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50/80">
+                  <th class="py-2.5 px-3 rounded-tl-lg">配置類別與目標權重</th>
+                  <th class="py-2.5 px-3">建議資產標的 (Assets)</th>
+                  <th class="py-2.5 px-3 rounded-tr-lg">當前週期投資邏輯與風控重點</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 text-xs sm:text-[13px]">
+                <tr class="hover:bg-blue-50/30 transition">
+                  <td class="py-3.5 px-3 align-top whitespace-nowrap">
+                    <div class="font-bold text-[#0f172a] flex items-center gap-1.5">
+                      <span class="w-2 h-2 rounded-full bg-[#2563eb]"></span>
+                      核心配置 (40%–45%)
+                    </div>
+                    <span class="inline-block mt-1 font-mono text-[11px] font-semibold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">基準權重：42%</span>
+                  </td>
+                  <td class="py-3.5 px-3 align-top">
+                    <div class="font-semibold text-[#0f172a]">優質中型股 (S&amp;P MidCap 400) 與價值/週期股</div>
+                    <div class="text-[11px] font-mono text-slate-500 mt-1">代表方向：IJH / 美國工業、電網與區域金融龍頭</div>
+                  </td>
+                  <td class="py-3.5 px-3 align-top text-slate-600 leading-relaxed">
+                    直接受惠美國本土內需韌性、製造業回流與關稅保護效應；預期市盈率相對超大型科技股更具安全邊際，盈利廣度加速改善。
+                  </td>
+                </tr>
+                <tr class="hover:bg-amber-50/30 transition">
+                  <td class="py-3.5 px-3 align-top whitespace-nowrap">
+                    <div class="font-bold text-[#0f172a] flex items-center gap-1.5">
+                      <span class="w-2 h-2 rounded-full bg-[#d97706]"></span>
+                      抗通脹與實物資產 (15%–20%)
+                    </div>
+                    <span class="inline-block mt-1 font-mono text-[11px] font-semibold px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">基準權重：18%</span>
+                  </td>
+                  <td class="py-3.5 px-3 align-top">
+                    <div class="font-semibold text-[#0f172a]">能源、大宗商品與基建類股</div>
+                    <div class="text-[11px] font-mono text-slate-500 mt-1">代表方向：XLE / PAVE / 一體化油氣與工業金屬</div>
+                  </td>
+                  <td class="py-3.5 px-3 align-top text-slate-600 leading-relaxed">
+                    有效對沖中東地緣航運瓶頸與全球供應鏈重組帶來的通脹黏性；在「溫和再通脹」階段具備顯著的現金流回報與定價權。
+                  </td>
+                </tr>
+                <tr class="hover:bg-teal-50/30 transition">
+                  <td class="py-3.5 px-3 align-top whitespace-nowrap">
+                    <div class="font-bold text-[#0f172a] flex items-center gap-1.5">
+                      <span class="w-2 h-2 rounded-full bg-[#0f766e]"></span>
+                      防禦與收益配置 (20%–25%)
+                    </div>
+                    <span class="inline-block mt-1 font-mono text-[11px] font-semibold px-2 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200">基準權重：25%</span>
+                  </td>
+                  <td class="py-3.5 px-3 align-top">
+                    <div class="font-semibold text-[#0f172a]">中短期投資級債券 / 國庫券 (T-Bills)</div>
+                    <div class="text-[11px] font-mono text-slate-500 mt-1">代表方向：SGOV / VCSH (1–3年存續期)</div>
+                  </td>
+                  <td class="py-3.5 px-3 align-top text-slate-600 leading-relaxed">
+                    鎖定聯邦基金利率 3.75%–4.00% 環境下的穩定無風險票息收益，同時嚴控存續期，避開長天期美債因殖利率居高不下帶來的價格波動風險。
+                  </td>
+                </tr>
+                <tr class="hover:bg-indigo-50/30 transition">
+                  <td class="py-3.5 px-3 align-top whitespace-nowrap">
+                    <div class="font-bold text-[#0f172a] flex items-center gap-1.5">
+                      <span class="w-2 h-2 rounded-full bg-[#4f46e5]"></span>
+                      戰術性成長配置 (15%)
+                    </div>
+                    <span class="inline-block mt-1 font-mono text-[11px] font-semibold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">基準權重：15%</span>
+                  </td>
+                  <td class="py-3.5 px-3 align-top">
+                    <div class="font-semibold text-[#0f172a]">強現金流與真實營收增長 AI 應用及科技股</div>
+                    <div class="text-[11px] font-mono text-slate-500 mt-1">篩選原則：高自由現金流、具企業級 AI 變現能力</div>
+                  </td>
+                  <td class="py-3.5 px-3 align-top text-slate-600 leading-relaxed">
+                    保留核心科技生產力紅利曝險，但嚴格剔除缺乏自由現金流支撐的純概念高估值股，防範高美債殖利率下的估值壓縮風險。
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- MODULE 4: 專屬動能趨勢選股器 (Custom Momentum Screener)     -->
+    <!-- ========================================================= -->
+    <section id="momentum-screener" class="space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center justify-center px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-slate-900 text-white">04</span>
+            <h2 class="text-lg sm:text-xl font-bold text-[#0f172a] tracking-tight">專屬動能趨勢選股器 (Custom Momentum Stock Screener)</h2>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+            結合基本面營收成長與技術面「均線多頭排列」的 7 項機構級嚴格量化準則（點擊藥丸標籤可開關條件模擬篩選）
+          </p>
+        </div>
+        <div id="screenerResultCounter" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-white border border-[#e2e8f0] text-slate-700 shadow-sm tabular-nums">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <div class="inst-card p-5 space-y-4">
+        <!-- 7 Strict Criteria Filter Pills -->
+        <div class="space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+              <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+              7 項預設選股準則 (點擊開關條件)
+            </span>
+            <button
+              id="resetFiltersBtn"
+              type="button"
+              class="text-xs font-semibold text-blue-600 hover:text-blue-800 inline-flex items-center gap-1 transition"
+            >
+              <i data-lucide="rotate-ccw" class="w-3 h-3"></i>
+              恢復全部 7 項嚴格準則
+            </button>
+          </div>
+          <div id="filterPillsContainer" class="flex flex-wrap gap-2">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Search & Quick Cap Filters -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-100">
+          <!-- Search Box -->
+          <div class="relative w-full sm:w-80">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input
+              id="screenerSearch"
+              type="text"
+              placeholder="搜尋代碼、公司名稱或板塊 (如 FIX, 工業)..."
+              class="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-slate-50 border border-[#e2e8f0] rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:bg-white transition"
+            />
+          </div>
+
+          <!-- Quick Cap Size Filter Buttons -->
+          <div class="flex items-center gap-2 flex-wrap">
+            <button
+              id="onlyMidCapBtn"
+              type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[#e2e8f0] bg-white text-slate-700 hover:bg-slate-50 transition"
+            >
+              <i data-lucide="filter" class="w-3.5 h-3.5 text-blue-600"></i>
+              <span>僅看中型股 (S&amp;P MidCap 400)</span>
+            </button>
+            <div class="hidden md:flex items-center gap-1 text-[11px] text-slate-500 bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200">
+              <i data-lucide="info" class="w-3.5 h-3.5 text-slate-400"></i>
+              <span>點擊表頭可升降冪排序 · 點擊個股列展開均線細節</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Screener Results Table -->
+        <div class="overflow-x-auto custom-scroll border border-[#e2e8f0] rounded-lg">
+          <table class="w-full text-left border-collapse min-w-[1020px]">
+            <thead>
+              <tr class="bg-slate-50 border-b border-[#e2e8f0] text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                <th class="py-3 px-3.5 sort-header" data-sort="ticker">
+                  <div class="flex items-center gap-1">代碼 <span class="sort-ind" data-col="ticker"></span></div>
+                </th>
+                <th class="py-3 px-3.5 sort-header" data-sort="name">
+                  <div class="flex items-center gap-1">公司名稱 <span class="sort-ind" data-col="name"></span></div>
+                </th>
+                <th class="py-3 px-3.5 sort-header" data-sort="capTierRank">
+                  <div class="flex items-center gap-1">市值規模標籤 <span class="sort-ind" data-col="capTierRank"></span></div>
+                </th>
+                <th class="py-3 px-3.5 sort-header" data-sort="sector">
+                  <div class="flex items-center gap-1">所屬板塊 <span class="sort-ind" data-col="sector"></span></div>
+                </th>
+                <th class="py-3 px-3.5 text-right sort-header" data-sort="price">
+                  <div class="flex items-center justify-end gap-1">最新股價 <span class="sort-ind" data-col="price"></span></div>
+                </th>
+                <th class="py-3 px-3.5 text-right sort-header" data-sort="changePct">
+                  <div class="flex items-center justify-end gap-1">今日漲跌幅 <span class="sort-ind" data-col="changePct"></span></div>
+                </th>
+                <th class="py-3 px-3.5 text-right sort-header" data-sort="marketCapM">
+                  <div class="flex items-center justify-end gap-1">市值 <span class="sort-ind" data-col="marketCapM"></span></div>
+                </th>
+                <th class="py-3 px-3.5 text-right sort-header" data-sort="volumeK">
+                  <div class="flex items-center justify-end gap-1">成交量 <span class="sort-ind" data-col="volumeK"></span></div>
+                </th>
+                <th class="py-3 px-3.5 text-right sort-header" data-sort="q3RevGrowth">
+                  <div class="flex items-center justify-end gap-1">Q3 營收增長率 <span class="sort-ind" data-col="q3RevGrowth"></span></div>
+                </th>
+                <th class="py-3 px-3.5 text-center">
+                  均線多頭確認
+                </th>
+              </tr>
+            </thead>
+            <tbody id="screenerTableBody" class="divide-y divide-slate-100 text-xs sm:text-[13px] bg-white">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Institutional Footer -->
+    <footer class="border-t border-[#e2e8f0] pt-5 pb-8 text-xs text-slate-500 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div>
+        <span class="font-semibold text-slate-700">US Market Daily &amp; Asset Allocation Dashboard</span> · 數據僅供機構級研究模擬與策略框架展示之用，不構成投資建議。
+      </div>
+      <div class="font-mono text-[11px] text-slate-400">
+        2026-12 Market Regime: Late-Cycle / Mild Reflation · Base Currency: USD
+      </div>
+    </footer>
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toastBanner" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2 px-4 py-2.5 rounded-lg bg-[#0f172a] text-white text-xs font-medium shadow-lg border border-slate-700">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-[#16a34a]"></i>
+    <span id="toastMessage">數據已更新至最新模擬報價</span>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- APPLICATION STATE, DATA & INTERACTIVE LOGIC               -->
+  <!-- ========================================================= -->
+  <script>
+    (function () {
+      'use strict';
+
+      // 1. Five Major US Indices Data (2026-12-02 US Close Context)
+      const indicesData = [
+        {
+          id: 'sp500',
+          symbol: '^GSPC',
+          name: '標普 500',
+          enName: 'S&P 500',
+          role: '大型藍籌股代表',
+          price: 6842.50,
+          changePts: 28.40,
+          changePct: 0.42,
+          isHighlight: false,
+          sparkline: [6812.0, 6818.4, 6815.2, 6824.8, 6829.1, 6826.5, 6835.0, 6838.7, 6842.5]
+        },
+        {
+          id: 'nasdaq',
+          symbol: '^IXIC',
+          name: '納斯達克綜合',
+          enName: 'NASDAQ Composite',
+          role: '科技與成長股代表',
+          price: 21415.80,
+          changePts: -42.15,
+          changePct: -0.20,
+          isHighlight: false,
+          sparkline: [21468.0, 21475.2, 21452.0, 21439.5, 21444.8, 21428.0, 21419.4, 21422.1, 21415.8]
+        },
+        {
+          id: 'dow',
+          symbol: '^DJI',
+          name: '道瓊斯工業',
+          enName: 'Dow Jones Industrial',
+          role: '傳統工業與價值股代表',
+          price: 47890.25,
+          changePts: 312.60,
+          changePct: 0.66,
+          isHighlight: false,
+          sparkline: [47595.0, 47632.0, 47680.5, 47710.2, 47745.8, 47790.0, 47828.4, 47864.1, 47890.25]
+        },
+        {
+          id: 'midcap400',
+          symbol: '^MID',
+          name: '標普中型股 400',
+          enName: 'S&P MidCap 400',
+          role: '中型成長與內需骨幹代表',
+          price: 3486.40,
+          changePts: 48.95,
+          changePct: 1.42,
+          isHighlight: true,
+          sparkline: [3438.0, 3444.5, 3451.2, 3458.6, 3463.0, 3471.5, 3477.8, 3482.1, 3486.4]
+        },
+        {
+          id: 'russell2000',
+          symbol: '^RUT',
+          name: '羅素 2000',
+          enName: 'Russell 2000',
+          role: '小型股代表',
+          price: 2468.15,
+          changePts: 22.70,
+          changePct: 0.93,
+          isHighlight: false,
+          sparkline: [2445.0, 2448.2, 2452.6, 2450.9, 2457.4, 2460.8, 2463.2, 2465.9, 2468.15]
+        }
+      ];
+
+      // Sentiment State
+      const sentimentState = {
+        vix: 15.84,
+        vixChg: -0.62,
+        vixPct: -3.77,
+        us10y: 4.38,
+        us10yBps: 4.0,
+        advancers: 2184,
+        decliners: 942
+      };
+
+      // 2. S&P 11 Sectors Performance
+      const sectorsData = [
+        { name: '能源 (Energy)', pct: 1.88 },
+        { name: '工業 (Industrials)', pct: 1.34 },
+        { name: '金融 (Financials)', pct: 1.12 },
+        { name: '原材料 (Materials)', pct: 0.89 },
+        { name: '公用事業 (Utilities)', pct: 0.64 },
+        { name: '醫療保健 (Health Care)', pct: 0.48 },
+        { name: '必需消費品 (Staples)', pct: 0.31 },
+        { name: '房地產 (Real Estate)', pct: 0.18 },
+        { name: '非必需消費品 (Discretionary)', pct: -0.09 },
+        { name: '通訊服務 (Comm. Services)', pct: -0.35 },
+        { name: '資訊科技 (Info. Tech)', pct: -0.52 }
+      ];
+
+      // 3. Breaking News Feed (2026-12 Macro & Market Themes)
+      const newsData = [
+        {
+          time: '16:18 EST',
+          category: '地緣政治',
+          impact: '高影響 · 地緣與能源',
+          impactStyle: 'bg-red-50 text-[#dc2626] border-red-200',
+          title: '中東局勢升溫引發荷姆茲海峽航運保險費率急漲，WTI 原油突破每桶 $79 關口',
+          impactNote: '市場影響：推升能源與上游資源股表現，同時強化市場對年底核心通脹具黏性的擔憂。'
+        },
+        {
+          time: '14:45 EST',
+          category: '央行政策',
+          impact: '高影響 · 聯準會路徑',
+          impactStyle: 'bg-amber-50 text-amber-800 border-amber-200',
+          title: '多位 FOMC 票委重申降息步伐需保持耐性，10 年期美債殖利率走升至 4.38%',
+          impactNote: '市場影響：利率維持高檔時間拉長，壓抑高倍數科技股估值擴張，資金轉向估值較低的工業與金融板塊。'
+        },
+        {
+          time: '13:10 EST',
+          category: '貿易關稅',
+          impact: '中高影響 · 貿易關稅',
+          impactStyle: 'bg-orange-50 text-orange-800 border-orange-200',
+          title: '美國貿易代表署公佈新一輪工業零組件與特定進口品關稅聽證草案',
+          impactNote: '市場影響：推高依賴海外供應鏈的零售與硬體進口商成本預期，但顯著提振美國本土製造業與中型內需企業訂單前景。'
+        },
+        {
+          time: '11:25 EST',
+          category: '企業動態',
+          impact: '企業動態 · AI 資本支出',
+          impactStyle: 'bg-blue-50 text-blue-700 border-blue-200',
+          title: '雲端巨頭重申 2027 年 AI 資料中心與高壓電網基建資本支出計劃維持雙位數增長',
+          impactNote: '市場影響：算力硬體外溢效應持續發酵，直接帶動中型機電工程、變壓器與液冷基礎設施股創新高。'
+        },
+        {
+          time: '09:40 EST',
+          category: '企業動態',
+          impact: '指數動態 · 併購與調整',
+          impactStyle: 'bg-emerald-50 text-[#16a34a] border-emerald-200',
+          title: '標普道瓊指數公司預告 12 月季度成分股調整，中型工業與醫療器材商獲被動資金卡位',
+          impactNote: '市場影響：搭配年底中小型企業併購活動回溫，推動標普中型股 400 指數成為今日資金淨流入焦點。'
+        }
+      ];
+
+      // 4. Custom Momentum Screener Criteria (7 Strict Rules)
+      const screenerRules = [
+        { id: 'mcap', label: '市值 > $300M (3億美元)', short: 'Cap > $300M', active: true, check: (s) => s.marketCapM > 300 },
+        { id: 'price', label: '股價 > $7', short: 'Price > $7', active: true, check: (s) => s.price > 7 },
+        { id: 'vol', label: '成交量 > 200K (20萬股)', short: 'Vol > 200K', active: true, check: (s) => s.volumeK > 200 },
+        { id: 'rev', label: 'Q3 營收增長率 > 0%', short: 'Q3 Rev > 0%', active: true, check: (s) => s.q3RevGrowth > 0 },
+        { id: 'ma20', label: '日線 Price > MA20', short: 'P > MA20', active: true, check: (s) => s.price > s.ma20 },
+        { id: 'ma200', label: '日線 Price > MA200', short: 'P > MA200', active: true, check: (s) => s.price > s.ma200 },
+        { id: 'maAlign', label: '均線多頭 MA20 > MA50', short: 'MA20 > MA50', active: true, check: (s) => s.ma20 > s.ma50 }
+      ];
+
+      // 8 Qualifying Stocks (including 4 S&P MidCap 400 + 3 Large Cap + 1 Small Cap)
+      // Plus 3 non-qualifying watchlist stocks that appear only if user toggles OFF the blocking rule(s)
+      const stocksDataset = [
+        {
+          ticker: 'FIX',
+          name: 'Comfort Systems USA',
+          capTier: '中型股 · S&P 400',
+          capTierKey: 'mid',
+          capTierRank: 2,
+          sector: '工業 / AI 資料中心機電',
+          price: 418.60,
+          changePct: 2.45,
+          marketCapM: 14900,
+          volumeK: 580,
+          q3RevGrowth: 24.8,
+          ma20: 396.40,
+          ma50: 374.10,
+          ma200: 328.50
+        },
+        {
+          ticker: 'EME',
+          name: 'EMCOR Group, Inc.',
+          capTier: '中型股 · S&P 400',
+          capTierKey: 'mid',
+          capTierRank: 2,
+          sector: '工業 / 電網與能源基建',
+          price: 462.30,
+          changePct: 1.84,
+          marketCapM: 21400,
+          volumeK: 490,
+          q3RevGrowth: 15.6,
+          ma20: 445.00,
+          ma50: 422.80,
+          ma200: 379.20
+        },
+        {
+          ticker: 'CW',
+          name: 'Curtiss-Wright Corp.',
+          capTier: '中型股 · S&P 400',
+          capTierKey: 'mid',
+          capTierRank: 2,
+          sector: '工業 / 國防與核能工程',
+          price: 354.80,
+          changePct: 1.62,
+          marketCapM: 13500,
+          volumeK: 310,
+          q3RevGrowth: 11.4,
+          ma20: 341.20,
+          ma50: 326.50,
+          ma200: 288.00
+        },
+        {
+          ticker: 'SF',
+          name: 'Stifel Financial Corp.',
+          capTier: '中型股 · S&P 400',
+          capTierKey: 'mid',
+          capTierRank: 2,
+          sector: '金融 / 財富管理與投行',
+          price: 108.45,
+          changePct: 1.95,
+          marketCapM: 11100,
+          volumeK: 840,
+          q3RevGrowth: 14.2,
+          ma20: 103.80,
+          ma50: 98.40,
+          ma200: 87.60
+        },
+        {
+          ticker: 'XOM',
+          name: 'Exxon Mobil Corp.',
+          capTier: '大型股 · S&P 500',
+          capTierKey: 'large',
+          capTierRank: 1,
+          sector: '能源 / 一體化油氣',
+          price: 124.90,
+          changePct: 2.18,
+          marketCapM: 548200,
+          volumeK: 18400,
+          q3RevGrowth: 6.8,
+          ma20: 119.50,
+          ma50: 116.20,
+          ma200: 112.40
+        },
+        {
+          ticker: 'ANET',
+          name: 'Arista Networks, Inc.',
+          capTier: '大型股 · S&P 500',
+          capTierKey: 'large',
+          capTierRank: 1,
+          sector: '科技 / AI 高速網路',
+          price: 412.75,
+          changePct: 0.88,
+          marketCapM: 129600,
+          volumeK: 3200,
+          q3RevGrowth: 21.5,
+          ma20: 398.10,
+          ma50: 382.00,
+          ma200: 334.70
+        },
+        {
+          ticker: 'JPM',
+          name: 'JPMorgan Chase & Co.',
+          capTier: '大型股 · S&P 500',
+          capTierKey: 'large',
+          capTierRank: 1,
+          sector: '金融 / 大型綜合銀行',
+          price: 248.60,
+          changePct: 1.35,
+          marketCapM: 698400,
+          volumeK: 9100,
+          q3RevGrowth: 7.9,
+          ma20: 239.40,
+          ma50: 229.80,
+          ma200: 208.50
+        },
+        {
+          ticker: 'POWL',
+          name: 'Powell Industries, Inc.',
+          capTier: '小型股 · Small Cap',
+          capTierKey: 'small',
+          capTierRank: 3,
+          sector: '工業 / 配電設備與基建',
+          price: 236.40,
+          changePct: 3.12,
+          marketCapM: 2850,
+          volumeK: 420,
+          q3RevGrowth: 31.4,
+          ma20: 221.60,
+          ma50: 205.30,
+          ma200: 174.90
+        },
+        // Non-qualifying candidates (only visible when user toggles OFF blocking filter pills)
+        {
+          ticker: 'SOUN',
+          name: 'SoundHound AI, Inc.',
+          capTier: '小型股 · Small Cap',
+          capTierKey: 'small',
+          capTierRank: 3,
+          sector: '科技 / 語音 AI 應用',
+          price: 6.45, // Fails Price > $7
+          changePct: -1.38,
+          marketCapM: 2380,
+          volumeK: 14500,
+          q3RevGrowth: 38.2,
+          ma20: 6.12,
+          ma50: 5.80,
+          ma200: 5.10
+        },
+        {
+          ticker: 'ENPH',
+          name: 'Enphase Energy, Inc.',
+          capTier: '中型股 · S&P 400',
+          capTierKey: 'mid',
+          capTierRank: 2,
+          sector: '科技 / 太陽能微逆變器',
+          price: 68.20,
+          changePct: -1.94,
+          marketCapM: 9200,
+          volumeK: 2850,
+          q3RevGrowth: -6.4, // Fails Q3 Rev > 0%
+          ma20: 71.50,       // Fails Price > MA20
+          ma50: 74.90,       // Fails MA20 > MA50
+          ma200: 82.10       // Fails Price > MA200
+        }
+      ];
+
+      // UI State
+      let currentNewsCat = 'all';
+      let onlyMidCap = false;
+      let searchQuery = '';
+      let sortState = { key: 'changePct', dir: 'desc' };
+      let expandedTicker = null;
+
+      // Chart instances registry
+      const sparklineCharts = {};
+      let sectorChartInstance = null;
+      let allocationChartInstance = null;
+
+      // Helpers
+      function formatNumber(num, decimals = 2) {
+        return num.toLocaleString('en-US', {
+          minimumFractionDigits: decimals,
+          maximumFractionDigits: decimals
+        });
+      }
+
+      function formatMarketCap(m) {
+        if (m >= 1000) {
+          return '$' + (m / 1000).toFixed(1) + 'B';
+        }
+        return '$' + m.toFixed(0) + 'M';
+      }
+
+      function formatVolume(k) {
+        if (k >= 1000) {
+          return (k / 1000).toFixed(2) + 'M';
+        }
+        return Math.round(k) + 'K';
+      }
+
+      function isFullBullAligned(s) {
+        return s.price > s.ma20 && s.ma20 > s.ma50 && s.price > s.ma200;
+      }
+
+      // Render Module 1: 5 Indices + Sparklines + Sentiment
+      function renderIndices() {
+        const grid = document.getElementById('indicesGrid');
+        grid.innerHTML = indicesData.map((idx) => {
+          const isUp = idx.changePct >= 0;
+          const colorText = isUp ? 'text-[#16a34a]' : 'text-[#dc2626]';
+          const badgeBg = isUp ? 'bg-emerald-50 text-[#16a34a] border-emerald-200' : 'bg-red-50 text-[#dc2626] border-red-200';
+          const sign = isUp ? '+' : '';
+          const cardClass = idx.isHighlight ? 'inst-card midcap-highlight p-4 flex flex-col justify-between' : 'inst-card p-4 flex flex-col justify-between';
+
+          return `
+            <div class="${cardClass}" data-index-card="${idx.id}">
+              <div>
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="text-sm font-bold text-[#0f172a]">${idx.name}</span>
+                      ${idx.isHighlight ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-600 text-white tracking-wide">重點關注</span>' : ''}
+                    </div>
+                    <div class="text-[11px] font-mono text-slate-500 mt-0.5">${idx.symbol} · ${idx.enName}</div>
+                  </div>
+                </div>
+
+                <div class="mt-1.5 inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium ${idx.isHighlight ? 'bg-blue-50 text-blue-700 border border-blue-200/80' : 'bg-slate-100 text-slate-600'}">
+                  ${idx.role}
+                </div>
+
+                <div class="mt-3 flex items-baseline justify-between gap-2">
+                  <div class="text-xl sm:text-2xl font-bold font-mono tabular-nums text-[#0f172a]">
+                    ${formatNumber(idx.price, 2)}
+                  </div>
+                </div>
+
+                <div class="mt-1 flex items-center gap-2">
+                  <span class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-mono font-semibold tabular-nums border ${badgeBg}">
+                    ${sign}${idx.changePct.toFixed(2)}%
+                  </span>
+                  <span class="text-xs font-mono font-medium tabular-nums ${colorText}">
+                    ${sign}${formatNumber(idx.changePts, 2)} pts
+                  </span>
+                </div>
+              </div>
+
+              <div class="mt-3 pt-2 border-t border-slate-100 h-12 w-full relative">
+                <canvas id="spark-${idx.id}"></canvas>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        // Create / Recreate sparklines cleanly
+        indicesData.forEach((idx) => {
+          const canvas = document.getElementById(`spark-${idx.id}`);
+          if (!canvas) return;
+          if (sparklineCharts[idx.id]) {
+            sparklineCharts[idx.id].destroy();
+          }
+          const isUp = idx.changePct >= 0;
+          const lineColor = isUp ? '#16a34a' : '#dc2626';
+          const fillColor = isUp ? 'rgba(22, 163, 74, 0.10)' : 'rgba(220, 38, 38, 0.10)';
+
+          sparklineCharts[idx.id] = new Chart(canvas.getContext('2d'), {
+            type: 'line',
+            data: {
+              labels: idx.sparkline.map((_, i) => i),
+              datasets: [{
+                data: idx.sparkline,
+                borderColor: lineColor,
+                backgroundColor: fillColor,
+                borderWidth: 1.8,
+                fill: true,
+                tension: 0.35,
+                pointRadius: 0,
+                pointHoverRadius: 3
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              animation: { duration: 350 },
+              plugins: {
+                legend: { display: false },
+                tooltip: {
+                  enabled: true,
+                  displayColors: false,
+                  callbacks: {
+                    title: () => idx.name,
+                    label: (ctx) => formatNumber(ctx.parsed.y, 2)
+                  }
+                }
+              },
+              scales: {
+                x: { display: false },
+                y: {
+                  display: false,
+                  grace: '12%'
+                }
+              }
+            }
+          });
+        });
+
+        // Sentiment Bar Values
+        const vixEl = document.getElementById('vixValue');
+        const vixChgEl = document.getElementById('vixChange');
+        vixEl.textContent = sentimentState.vix.toFixed(2);
+        const vixSign = sentimentState.vixChg >= 0 ? '+' : '';
+        vixChgEl.textContent = `${vixSign}${sentimentState.vixChg.toFixed(2)} (${vixSign}${sentimentState.vixPct.toFixed(2)}%)`;
+        vixChgEl.className = `text-xs font-mono font-semibold tabular-nums ${sentimentState.vixChg <= 0 ? 'text-[#16a34a]' : 'text-[#dc2626]'}`;
+
+        document.getElementById('us10yValue').textContent = `${sentimentState.us10y.toFixed(2)}%`;
+        const bpsSign = sentimentState.us10yBps >= 0 ? '+' : '';
+        const us10yChgEl = document.getElementById('us10yChange');
+        us10yChgEl.textContent = `${bpsSign}${sentimentState.us10yBps.toFixed(1)} bps`;
+        us10yChgEl.className = `text-xs font-mono font-semibold tabular-nums ${sentimentState.us10yBps > 0 ? 'text-[#dc2626]' : 'text-[#16a34a]'}`;
+
+        document.getElementById('advancersCount').textContent = sentimentState.advancers.toLocaleString('en-US');
+        document.getElementById('declinersCount').textContent = sentimentState.decliners.toLocaleString('en-US');
+        const ratio = sentimentState.advancers / sentimentState.decliners;
+        const advShare = (sentimentState.advancers / (sentimentState.advancers + sentimentState.decliners)) * 100;
+        document.getElementById('breadthRatioText').textContent = `廣度比率 ${ratio.toFixed(2)}x · ${ratio >= 1.5 ? '資金明顯擴散' : '多空均衡拉鋸'}`;
+        document.getElementById('breadthBarFill').style.width = `${advShare.toFixed(1)}%`;
+      }
+
+      // Render Module 2 Left: Sector Horizontal Bar Chart
+      function renderSectorChart() {
+        const canvas = document.getElementById('sectorChart');
+        if (!canvas) return;
+
+        const sorted = [...sectorsData].sort((a, b) => b.pct - a.pct);
+        const labels = sorted.map((s) => s.name);
+        const values = sorted.map((s) => Number(s.pct.toFixed(2)));
+        const colors = values.map((v) => (v >= 0 ? '#16a34a' : '#dc2626'));
+
+        if (sectorChartInstance) {
+          sectorChartInstance.data.labels = labels;
+          sectorChartInstance.data.datasets[0].data = values;
+          sectorChartInstance.data.datasets[0].backgroundColor = colors;
+          sectorChartInstance.update();
+          return;
+        }
+
+        sectorChartInstance = new Chart(canvas.getContext('2d'), {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [{
+              label: '當日漲跌幅 (%)',
+              data: values,
+              backgroundColor: colors,
+              borderRadius: 4,
+              barPercentage: 0.72
+            }]
+          },
+          options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: '#0f172a',
+                padding: 10,
+                callbacks: {
+                  label: (ctx) => {
+                    const v = ctx.parsed.x;
+                    return ` 當日表現: ${v >= 0 ? '+' : ''}${v.toFixed(2)}%`;
+                  }
+                }
+              }
+            },
+            scales: {
+              x: {
+                grid: { color: '#f1f5f9' },
+                border: { color: '#e2e8f0' },
+                ticks: {
+                  color: '#64748b',
+                  font: { family: '"JetBrains Mono", monospace', size: 11 },
+                  callback: (val) => `${val > 0 ? '+' : ''}${val}%`
+                }
+              },
+              y: {
+                grid: { display: false },
+                border: { display: false },
+                ticks: {
+                  color: '#0f172a',
+                  font: { family: '"Inter", "Noto Sans TC", sans-serif', size: 11, weight: '600' }
+                }
+              }
+            }
+          }
+        });
+      }
+
+      // Render Module 2 Right: Breaking News
+      function renderNews() {
+        const container = document.getElementById('newsFeedList');
+        const filtered = currentNewsCat === 'all'
+          ? newsData
+          : newsData.filter((n) => n.category === currentNewsCat);
+
+        if (filtered.length === 0) {
+          container.innerHTML = `<div class="py-8 text-center text-xs text-slate-400">此分類暫無最新頭條動態</div>`;
+          return;
+        }
+
+        container.innerHTML = filtered.map((item) => {
+          const safeUrl = item.url && /^https?:\/\//i.test(item.url) ? item.url : null;
+          return `
+            <article class="py-3.5 first:pt-1 last:pb-1 space-y-1.5">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold border ${item.impactStyle}">
+                  ${item.impact}
+                </span>
+                <span class="text-[11px] font-mono text-slate-400 flex items-center gap-1">
+                  <i data-lucide="clock" class="w-3 h-3"></i>
+                  ${item.time}
+                </span>
+              </div>
+              <h4 class="text-[13px] sm:text-sm font-bold text-[#0f172a] leading-snug">
+                ${safeUrl
+                  ? `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="hover:text-blue-700 hover:underline inline-flex items-center gap-1">${item.title}<i data-lucide="external-link" class="w-3 h-3 shrink-0 text-slate-400"></i></a>`
+                  : item.title}
+              </h4>
+              <p class="text-xs text-slate-600 bg-slate-50 border-l-2 border-slate-300 pl-2.5 py-1 leading-relaxed">
+                ${item.impactNote}
+              </p>
+            </article>
+          `;
+        }).join('');
+
+        lucide.createIcons();
+      }
+
+      // Render Module 3: Allocation Doughnut Chart
+      function renderAllocationChart() {
+        const canvas = document.getElementById('allocationChart');
+        if (!canvas || allocationChartInstance) return;
+
+        allocationChartInstance = new Chart(canvas.getContext('2d'), {
+          type: 'doughnut',
+          data: {
+            labels: [
+              '核心：優質中型股與價值/週期股',
+              '防禦：中短期投資級債 / T-Bills',
+              '抗通脹：能源、大宗商品與基建',
+              '戰術性：高現金流 AI 及科技股'
+            ],
+            datasets: [{
+              data: [42, 25, 18, 15],
+              backgroundColor: ['#2563eb', '#0f766e', '#d97706', '#4f46e5'],
+              borderColor: '#ffffff',
+              borderWidth: 3,
+              hoverOffset: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '64%',
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: '#0f172a',
+                padding: 10,
+                callbacks: {
+                  label: (ctx) => ` 建議配置權重: ${ctx.parsed}%`
+                }
+              }
+            }
+          }
+        });
+      }
+
+      // Render Module 4: Screener Filter Pills
+      function renderFilterPills() {
+        const container = document.getElementById('filterPillsContainer');
+        container.innerHTML = screenerRules.map((rule) => {
+          const activeClasses = rule.active
+            ? 'bg-white border-blue-600 text-[#0f172a] shadow-sm ring-1 ring-blue-600/15'
+            : 'bg-slate-50 border-slate-200 text-slate-400 line-through opacity-80 hover:opacity-100';
+          const dotClasses = rule.active ? 'bg-[#16a34a]' : 'bg-slate-300';
+
+          return `
+            <button
+              type="button"
+              data-rule-id="${rule.id}"
+              class="filter-pill inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold border ${activeClasses}"
+              title="點擊切換此篩選準則"
+            >
+              <span class="w-2 h-2 rounded-full ${dotClasses}"></span>
+              <span>${rule.label}</span>
+              <span class="text-[10px] font-mono px-1.5 py-0.2 rounded ${rule.active ? 'bg-blue-50 text-blue-700' : 'bg-slate-200 text-slate-500'}">
+                ${rule.active ? 'ON' : 'OFF'}
+              </span>
+            </button>
+          `;
+        }).join('');
+      }
+
+      // Render Module 4: Screener Table
+      function renderScreenerTable() {
+        const tbody = document.getElementById('screenerTableBody');
+        const activeRules = screenerRules.filter((r) => r.active);
+        const query = searchQuery.trim().toLowerCase();
+
+        // Filter dataset
+        let rows = stocksDataset.filter((stock) => {
+          const passesRules = activeRules.every((rule) => rule.check(stock));
+          if (!passesRules) return false;
+          if (onlyMidCap && stock.capTierKey !== 'mid') return false;
+          if (query) {
+            const hay = `${stock.ticker} ${stock.name} ${stock.sector} ${stock.capTier}`.toLowerCase();
+            if (!hay.includes(query)) return false;
+          }
+          return true;
+        });
+
+        // Sort
+        rows.sort((a, b) => {
+          const valA = a[sortState.key];
+          const valB = b[sortState.key];
+          let cmp = 0;
+          if (typeof valA === 'string') {
+            cmp = valA.localeCompare(valB);
+          } else {
+            cmp = valA - valB;
+          }
+          return sortState.dir === 'asc' ? cmp : -cmp;
+        });
+
+        // Update Counter
+        const counterEl = document.getElementById('screenerResultCounter');
+        counterEl.innerHTML = `符合標的：<span class="font-mono font-bold text-blue-700">${rows.length}</span> 檔 · 已啟用 <span class="font-mono font-bold text-[#0f172a]">${activeRules.length}/7</span> 項準則`;
+
+        // Update Sort Indicators
+        document.querySelectorAll('.sort-ind').forEach((el) => {
+          const col = el.getAttribute('data-col');
+          if (col === sortState.key) {
+            el.textContent = sortState.dir === 'asc' ? '▲' : '▼';
+            el.className = 'sort-ind text-blue-600 text-[10px]';
+          } else {
+            el.textContent = '↕';
+            el.className = 'sort-ind text-slate-300 text-[10px]';
+          }
+        });
+
+        if (rows.length === 0) {
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="10" class="py-10 text-center text-slate-500 text-sm">
+                目前搜尋或過濾條件下無符合股票，請嘗試清除搜尋字詞或調整篩選標籤。
+              </td>
+            </tr>
+          `;
+          return;
+        }
+
+        tbody.innerHTML = rows.map((s) => {
+          const isUp = s.changePct >= 0;
+          const chgColor = isUp ? 'text-[#16a34a] bg-emerald-50 border-emerald-200' : 'text-[#dc2626] bg-red-50 border-red-200';
+          const revColor = s.q3RevGrowth >= 0 ? 'text-[#16a34a]' : 'text-[#dc2626]';
+          const bullOk = isFullBullAligned(s);
+
+          let capBadgeStyle = 'bg-slate-100 text-slate-700 border-slate-200';
+          if (s.capTierKey === 'mid') {
+            capBadgeStyle = 'bg-blue-50 text-blue-700 border-blue-200 font-semibold';
+          } else if (s.capTierKey === 'small') {
+            capBadgeStyle = 'bg-purple-50 text-purple-700 border-purple-200';
+          }
+
+          const isExpanded = expandedTicker === s.ticker;
+
+          return `
+            <tr class="hover:bg-slate-50/90 transition cursor-pointer ${s.capTierKey === 'mid' ? 'bg-blue-50/15' : ''}" data-stock-row="${s.ticker}">
+              <td class="py-3 px-3.5 font-mono font-bold text-[#0f172a]">
+                <div class="flex items-center gap-1.5">
+                  <span>${s.ticker}</span>
+                  ${s.capTierKey === 'mid' ? '<span class="w-1.5 h-1.5 rounded-full bg-blue-600" title="S&P MidCap 400"></span>' : ''}
+                </div>
+              </td>
+              <td class="py-3 px-3.5 font-medium text-[#0f172a]">${s.name}</td>
+              <td class="py-3 px-3.5">
+                <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] border ${capBadgeStyle}">
+                  ${s.capTier}
+                </span>
+              </td>
+              <td class="py-3 px-3.5 text-slate-600">${s.sector}</td>
+              <td class="py-3 px-3.5 text-right font-mono font-semibold tabular-nums text-[#0f172a]">
+                $${s.price.toFixed(2)}
+              </td>
+              <td class="py-3 px-3.5 text-right">
+                <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-mono font-semibold tabular-nums border ${chgColor}">
+                  ${isUp ? '+' : ''}${s.changePct.toFixed(2)}%
+                </span>
+              </td>
+              <td class="py-3 px-3.5 text-right font-mono tabular-nums text-slate-700">
+                ${formatMarketCap(s.marketCapM)}
+              </td>
+              <td class="py-3 px-3.5 text-right font-mono tabular-nums text-slate-700">
+                ${formatVolume(s.volumeK)}
+              </td>
+              <td class="py-3 px-3.5 text-right font-mono font-semibold tabular-nums ${revColor}">
+                ${s.q3RevGrowth >= 0 ? '+' : ''}${s.q3RevGrowth.toFixed(1)}%
+              </td>
+              <td class="py-3 px-3.5 text-center">
+                ${bullOk
+                  ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-[#16a34a] border border-emerald-200">
+                       <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
+                       Price &gt; MA20 &gt; MA50 &gt; MA200
+                     </span>`
+                  : `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                       <i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i>
+                       未達完整多頭排列
+                     </span>`
+                }
+              </td>
+            </tr>
+            ${isExpanded ? `
+              <tr class="bg-slate-50/90">
+                <td colspan="10" class="px-4 py-3 border-t border-slate-100">
+                  <div class="flex flex-wrap items-center justify-between gap-4 text-xs">
+                    <div class="font-semibold text-slate-700">
+                      ${s.ticker} 技術均線結構驗證 (日線級別)：
+                    </div>
+                    <div class="flex flex-wrap items-center gap-4 font-mono tabular-nums">
+                      <span>現價: <strong class="text-[#0f172a]">$${s.price.toFixed(2)}</strong></span>
+                      <span class="text-slate-300">|</span>
+                      <span>MA20: <strong class="${s.price > s.ma20 ? 'text-[#16a34a]' : 'text-[#dc2626]'}">$${s.ma20.toFixed(2)}</strong> (${(((s.price - s.ma20) / s.ma20) * 100).toFixed(1)}%)</span>
+                      <span class="text-slate-300">|</span>
+                      <span>MA50: <strong class="${s.ma20 > s.ma50 ? 'text-[#16a34a]' : 'text-[#dc2626]'}">$${s.ma50.toFixed(2)}</strong></span>
+                      <span class="text-slate-300">|</span>
+                      <span>MA200: <strong class="${s.price > s.ma200 ? 'text-[#16a34a]' : 'text-[#dc2626]'}">$${s.ma200.toFixed(2)}</strong> (${(((s.price - s.ma200) / s.ma200) * 100).toFixed(1)}%)</span>
+                    </div>
+                  </div>
+                </td>
+              </tr>
+            ` : ''}
+          `;
+        }).join('');
+
+        lucide.createIcons();
+      }
+
+      function setHeaderStatus(isLive, labelText, timestampText) {
+        const dot = document.getElementById('liveStatusDot');
+        const label = document.getElementById('liveStatusLabel');
+        const tsEl = document.getElementById('lastUpdatedText');
+        if (dot) {
+          dot.className = isLive
+            ? 'inline-block w-2 h-2 rounded-full bg-[#16a34a] animate-pulse'
+            : 'inline-block w-2 h-2 rounded-full bg-amber-500';
+        }
+        if (label) label.textContent = labelText;
+        if (tsEl && timestampText) tsEl.textContent = timestampText;
+      }
+
+      function applyLivePayload(data) {
+        // 1. Update Indices
+        if (Array.isArray(data.indices) && data.indices.length > 0) {
+          data.indices.forEach((liveIdx) => {
+            const target = indicesData.find((item) => item.id === liveIdx.id);
+            if (target) {
+              target.price = liveIdx.price;
+              target.changePts = liveIdx.changePts;
+              target.changePct = liveIdx.changePct;
+              if (Array.isArray(liveIdx.sparkline) && liveIdx.sparkline.length >= 2) {
+                target.sparkline = liveIdx.sparkline;
+              }
+            }
+          });
+        }
+
+        // 2. Update Sentiment (VIX, 10Y Yield, Sector Breadth)
+        if (data.sentiment) {
+          if (data.sentiment.vix) {
+            sentimentState.vix = data.sentiment.vix.value;
+            sentimentState.vixChg = data.sentiment.vix.chg;
+            sentimentState.vixPct = data.sentiment.vix.pct;
+          }
+          if (data.sentiment.us10y) {
+            sentimentState.us10y = data.sentiment.us10y.value;
+            sentimentState.us10yBps = data.sentiment.us10y.bps;
+          }
+        }
+
+        // 3. Update 11 Sectors
+        if (Array.isArray(data.sectors) && data.sectors.length > 0) {
+          sectorsData.length = 0;
+          data.sectors.forEach((s) => sectorsData.push({ name: s.name, pct: s.pct }));
+        }
+
+        // 4. Update Live News (if Finnhub key configured)
+        if (Array.isArray(data.news) && data.news.length > 0) {
+          newsData.length = 0;
+          data.news.forEach((n) => newsData.push(n));
+        }
+
+        // 5. Update Macro Cards (if FRED key configured)
+        if (data.macro) {
+          if (data.macro.fedFunds) {
+            document.getElementById('macroFedVal').textContent = data.macro.fedFunds.display;
+            document.getElementById('macroFedPrev').textContent = data.macro.fedFunds.prev;
+            document.getElementById('macroFedDate').textContent = `FRED (${data.macro.fedFunds.date})`;
+          }
+          if (data.macro.corePce) {
+            document.getElementById('macroPceVal').textContent = `${data.macro.corePce.value.toFixed(2)}%`;
+            document.getElementById('macroPcePrev').textContent = `${data.macro.corePce.prev.toFixed(2)}%`;
+            document.getElementById('macroPceDate').textContent = `FRED (${data.macro.corePce.date})`;
+          }
+          if (data.macro.gdp) {
+            const g = data.macro.gdp.value;
+            const gp = data.macro.gdp.prev;
+            document.getElementById('macroGdpVal').textContent = `${g >= 0 ? '+' : ''}${g.toFixed(2)}%`;
+            document.getElementById('macroGdpPrev').textContent = `${gp >= 0 ? '+' : ''}${gp.toFixed(2)}%`;
+            document.getElementById('macroGdpDate').textContent = `FRED (${data.macro.gdp.date})`;
+          }
+          if (data.macro.unemployment) {
+            document.getElementById('macroUnrateVal').textContent = `${data.macro.unemployment.value.toFixed(2)}%`;
+            document.getElementById('macroUnratePrev').textContent = `${data.macro.unemployment.prev.toFixed(2)}%`;
+            document.getElementById('macroUnrateDate').textContent = `FRED (${data.macro.unemployment.date})`;
+          }
+        }
+
+        // 6. Update Screener Stocks with real quotes & calculated MA20/MA50/MA200
+        if (Array.isArray(data.stocks) && data.stocks.length > 0) {
+          stocksDataset.length = 0;
+          data.stocks.forEach((s) => stocksDataset.push(s));
+        }
+
+        // Update timestamp & live status
+        const dt = data.updatedAt ? new Date(data.updatedAt) : new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        const ts = `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())} ${pad(dt.getHours())}:${pad(dt.getMinutes())}:${pad(dt.getSeconds())}`;
+        const stateMap = {
+          REGULAR: '美股盤中即時',
+          PRE: '美股盤前交易',
+          POST: '美股盤後交易',
+          CLOSED: '美股最新收市'
+        };
+        const label = stateMap[data.marketState] || '即時數據已連線';
+        setHeaderStatus(true, label, ts);
+
+        // Re-render all components
+        renderIndices();
+        renderSectorChart();
+        renderNews();
+        renderScreenerTable();
+
+        // Update breadth label with real live sector breadth count if available
+        if (data.sentiment && typeof data.sentiment.sectorsUp === 'number' && data.sentiment.sectorsTotal > 0) {
+          document.getElementById('breadthRatioText').textContent =
+            `板塊廣度 ${data.sentiment.sectorsUp}/${data.sentiment.sectorsTotal} 上漲 · 實時追蹤`;
+        }
+      }
+
+      async function fetchLiveMarketData(force = false, isInitialLoad = false) {
+        document.querySelectorAll('.refresh-icon').forEach((icon) => {
+          icon.classList.add('animate-spin');
+        });
+
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 8500);
+          const endpoint = force ? '/api/market-data?force=1' : '/api/market-data';
+          const res = await fetch(endpoint, { signal: controller.signal });
+          clearTimeout(timer);
+
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          if (!data || (!data.indices?.length && !data.stocks?.length)) {
+            throw new Error('Empty payload');
+          }
+
+          applyLivePayload(data);
+
+          document.querySelectorAll('[data-index-card]').forEach((el) => {
+            el.classList.remove('flash-update');
+            void el.offsetWidth;
+            el.classList.add('flash-update');
+          });
+
+          if (!isInitialLoad) {
+            showToast('已同步最新即時美股與均線數據');
+          }
+          return true;
+        } catch (err) {
+          // Graceful fallback for local file:// preview or offline mode
+          if (!isInitialLoad) {
+            simulateMarketUpdate();
+          } else {
+            setHeaderStatus(false, '本機靜態預覽', '2026-12-03 05:00 (離線基準快照)');
+          }
+          return false;
+        } finally {
+          setTimeout(() => {
+            document.querySelectorAll('.refresh-icon').forEach((icon) => {
+              icon.classList.remove('animate-spin');
+            });
+          }, 450);
+        }
+      }
+
+      // Fallback Simulate Market Refresh (when opened via file:// without Serverless backend)
+      function simulateMarketUpdate() {
+        // Jitter 5 indices
+        indicesData.forEach((idx) => {
+          const deltaPct = (Math.random() - 0.48) * 0.24;
+          const basePrevClose = idx.price / (1 + idx.changePct / 100);
+          idx.price = Number((idx.price * (1 + deltaPct / 100)).toFixed(2));
+          idx.changePts = Number((idx.price - basePrevClose).toFixed(2));
+          idx.changePct = Number(((idx.changePts / basePrevClose) * 100).toFixed(2));
+          idx.sparkline = [...idx.sparkline.slice(1), idx.price];
+        });
+
+        // Jitter Sentiment
+        const vixDelta = Number(((Math.random() - 0.5) * 0.3).toFixed(2));
+        sentimentState.vix = Math.max(11.5, Number((sentimentState.vix + vixDelta).toFixed(2)));
+        sentimentState.vixChg = Number((sentimentState.vixChg + vixDelta).toFixed(2));
+        sentimentState.vixPct = Number(((sentimentState.vixChg / (sentimentState.vix - sentimentState.vixChg)) * 100).toFixed(2));
+
+        const yDelta = Number(((Math.random() - 0.5) * 0.03).toFixed(2));
+        sentimentState.us10y = Number((sentimentState.us10y + yDelta).toFixed(2));
+        sentimentState.us10yBps = Number((sentimentState.us10yBps + yDelta * 100).toFixed(1));
+
+        const advDelta = Math.round((Math.random() - 0.48) * 60);
+        sentimentState.advancers = Math.max(1200, sentimentState.advancers + advDelta);
+        sentimentState.decliners = Math.max(600, sentimentState.decliners - Math.round(advDelta * 0.7));
+
+        // Jitter Sectors
+        sectorsData.forEach((s) => {
+          s.pct = Number((s.pct + (Math.random() - 0.5) * 0.18).toFixed(2));
+        });
+
+        // Jitter Screener Prices & Volumes (preserve bullish MA alignment for qualifying stocks)
+        stocksDataset.forEach((s) => {
+          const pctShift = (Math.random() - 0.47) * 0.45;
+          const newPrice = Number((s.price * (1 + pctShift / 100)).toFixed(2));
+          if (s.ticker !== 'SOUN' && s.ticker !== 'ENPH') {
+            s.price = Math.max(Number((s.ma20 + 0.5).toFixed(2)), newPrice);
+          } else {
+            s.price = newPrice;
+          }
+          s.changePct = Number((s.changePct + pctShift).toFixed(2));
+          s.volumeK = Math.max(220, Math.round(s.volumeK * (1 + (Math.random() - 0.3) * 0.04)));
+        });
+
+        // Update timestamp
+        const now = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        const ts = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+        setHeaderStatus(false, '本機模擬模式', `${ts} (未接後端)`);
+
+        // Re-render views
+        renderIndices();
+        renderSectorChart();
+        renderScreenerTable();
+
+        // Flash subtle feedback
+        document.querySelectorAll('[data-index-card]').forEach((el) => {
+          el.classList.remove('flash-update');
+          void el.offsetWidth;
+          el.classList.add('flash-update');
+        });
+
+        showToast(`已模擬刷新報價（部署至 Netlify 後將自動切換為真實即時數據）`);
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const banner = document.getElementById('toastBanner');
+        document.getElementById('toastMessage').textContent = msg;
+        banner.classList.remove('hidden');
+        banner.classList.add('flex');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          banner.classList.add('hidden');
+          banner.classList.remove('flex');
+        }, 2600);
+      }
+
+      // Bind Event Listeners
+      function bindEvents() {
+        document.getElementById('refreshBtn').addEventListener('click', () => fetchLiveMarketData(true, false));
+        document.getElementById('refreshBtnMobile').addEventListener('click', () => fetchLiveMarketData(true, false));
+
+        // News Category Filter
+        document.getElementById('newsFilterTabs').addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-news-cat]');
+          if (!btn) return;
+          currentNewsCat = btn.getAttribute('data-news-cat');
+          document.querySelectorAll('.news-tab').forEach((tab) => {
+            const active = tab.getAttribute('data-news-cat') === currentNewsCat;
+            tab.className = active
+              ? 'news-tab px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#0f172a] text-white'
+              : 'news-tab px-2.5 py-1 rounded-md text-[11px] font-medium bg-slate-100 text-slate-600 hover:bg-slate-200';
+          });
+          renderNews();
+        });
+
+        // Screener Filter Pills Toggle
+        document.getElementById('filterPillsContainer').addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-rule-id]');
+          if (!btn) return;
+          const id = btn.getAttribute('data-rule-id');
+          const rule = screenerRules.find((r) => r.id === id);
+          if (rule) {
+            rule.active = !rule.active;
+            renderFilterPills();
+            renderScreenerTable();
+          }
+        });
+
+        // Reset All 7 Filters
+        document.getElementById('resetFiltersBtn').addEventListener('click', () => {
+          screenerRules.forEach((r) => { r.active = true; });
+          onlyMidCap = false;
+          searchQuery = '';
+          document.getElementById('screenerSearch').value = '';
+          updateMidCapBtnStyle();
+          renderFilterPills();
+          renderScreenerTable();
+        });
+
+        // Search Input
+        document.getElementById('screenerSearch').addEventListener('input', (e) => {
+          searchQuery = e.target.value;
+          renderScreenerTable();
+        });
+
+        // Only MidCap Quick Filter
+        function updateMidCapBtnStyle() {
+          const btn = document.getElementById('onlyMidCapBtn');
+          if (onlyMidCap) {
+            btn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-blue-600 bg-blue-600 text-white shadow-sm transition';
+          } else {
+            btn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[#e2e8f0] bg-white text-slate-700 hover:bg-slate-50 transition';
+          }
+        }
+        document.getElementById('onlyMidCapBtn').addEventListener('click', () => {
+          onlyMidCap = !onlyMidCap;
+          updateMidCapBtnStyle();
+          renderScreenerTable();
+        });
+
+        // Table Header Sorting
+        document.querySelectorAll('.sort-header').forEach((th) => {
+          th.addEventListener('click', () => {
+            const key = th.getAttribute('data-sort');
+            if (sortState.key === key) {
+              sortState.dir = sortState.dir === 'asc' ? 'desc' : 'asc';
+            } else {
+              sortState.key = key;
+              sortState.dir = (key === 'ticker' || key === 'name' || key === 'sector') ? 'asc' : 'desc';
+            }
+            renderScreenerTable();
+          });
+        });
+
+        // Expand Row for MA Details
+        document.getElementById('screenerTableBody').addEventListener('click', (e) => {
+          const row = e.target.closest('[data-stock-row]');
+          if (!row) return;
+          const ticker = row.getAttribute('data-stock-row');
+          expandedTicker = expandedTicker === ticker ? null : ticker;
+          renderScreenerTable();
+        });
+      }
+
+      // Initialize Dashboard on DOM Ready
+      document.addEventListener('DOMContentLoaded', () => {
+        renderIndices();
+        renderSectorChart();
+        renderNews();
+        renderAllocationChart();
+        renderFilterPills();
+        renderScreenerTable();
+        bindEvents();
+        lucide.createIcons();
+        // Attempt to hydrate live serverless market data if hosted on Netlify
+        fetchLiveMarketData(false, true);
+      });
+    })();
+  </script>
+</body>
+</html>
