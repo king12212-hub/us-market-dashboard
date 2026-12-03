@@ -1574,6 +1574,8 @@
           data.indices.forEach((liveIdx) => {
             const target = indicesData.find((item) => item.id === liveIdx.id);
             if (target) {
+              if (liveIdx.symbol) target.symbol = liveIdx.symbol;
+              if (liveIdx.name) target.name = liveIdx.name;
               target.price = liveIdx.price;
               target.changePts = liveIdx.changePts;
               target.changePct = liveIdx.changePct;
@@ -1649,6 +1651,7 @@
           REGULAR: '美股盤中即時',
           PRE: '美股盤前交易',
           POST: '美股盤後交易',
+          LIVE_API: '即時 API 已連線',
           CLOSED: '美股最新收市'
         };
         const label = stateMap[data.marketState] || '即時數據已連線';
@@ -1674,14 +1677,14 @@
 
         try {
           const controller = new AbortController();
-          const timer = setTimeout(() => controller.abort(), 8500);
+          const timer = setTimeout(() => controller.abort(), 9500);
           const endpoint = force ? '/api/market-data?force=1' : '/api/market-data';
           const res = await fetch(endpoint, { signal: controller.signal });
           clearTimeout(timer);
 
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const data = await res.json();
-          if (!data || (!data.indices?.length && !data.stocks?.length)) {
+          if (!data || (!data.indices?.length && !data.stocks?.length && !data.news?.length && !data.macro)) {
             throw new Error('Empty payload');
           }
 
